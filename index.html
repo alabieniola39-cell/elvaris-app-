@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Elvaris</title>
+<style>
+*{box-sizing:border-box;font-family:Arial}body{margin:0;background:#0f172a;color:#fff;padding:16px}
+.card{background:#1e293b;border-radius:16px;padding:16px;margin-bottom:14px}
+h1{margin:0}h2{margin:0 0 10px}.big{font-size:32px;font-weight:700}
+input,select,button{width:100%;padding:12px;border-radius:10px;border:0;margin-top:8px;font-size:15px}
+button{background:#22c55e;color:#000;font-weight:700;cursor:pointer}
+.small{font-size:13px;color:#cbd5e1}.ok{color:#4ade80}.err{color:#f87171}
+.tx{background:#0f172a;padding:10px;border-radius:10px;margin-top:8px;font-size:13px}
+</style></head>
+<body>
+<h1>💜 Elvaris</h1><p class="small">Send money • Multi-currency • Sandbox</p>
+<div class="card"><h2>Balance</h2><div class="big" id="bal">Loading...</div>
+<select id="cur" onchange="loadBal()"><option>NGN</option><option>USD</option><option>EUR</option><option>GBP</option></select>
+<div class="small" id="allBal"></div></div>
+<div class="card"><h2>Verify Account</h2>
+<input id="acct" placeholder="Account number - 10 digits" maxlength="10">
+<input id="bank" placeholder="Bank code e.g 044 Access, 058 GTB, 033 UBA">
+<button onclick="verify()">Verify Account</button><div id="verifyRes" class="small"></div></div>
+<div class="card"><h2>Send Transfer</h2>
+<input id="to" placeholder="To account number" maxlength="10">
+<input id="amt" type="number" placeholder="Amount">
+<input id="nar" placeholder="Narration e.g Rent">
+<button onclick="send()">Send Money</button><div id="sendRes" class="small"></div></div>
+<div class="card"><h2>History</h2><button onclick="loadTx()">Refresh History</button><div id="txs"></div></div>
+<script>
+const API="https://elvaris-backend-ob3r.onrender.com";
+const sym={NGN:"₦",USD:"$",EUR:"€",GBP:"£"};
+async function loadBal(){
+ let c=document.getElementById('cur').value;
+ let r=await fetch(API+"/api/balance?currency="+c); let d=await r.json();
+ document.getElementById('bal').innerText=sym[c]+Number(d.balance).toLocaleString()+" "+c;
+ document.getElementById('allBal').innerText="All: ₦"+d.balances.NGN+" • $"+d.balances.USD+" • €"+d.balances.EUR+" • £"+d.balances.GBP;
+}
+async function verify(){
+ let a=document.getElementById('acct').value, b=document.getElementById('bank').value;
+ document.getElementById('verifyRes').innerText="Verifying...";
+ let r=await fetch(API+"/api/resolve-account?account_number="+a+"&bank_code="+b); let d=await r.json();
+ document.getElementById('verifyRes').innerHTML=d.success?'<span class="ok">✅ '+d.account_name+'</span>':'<span class="err">❌ '+d.message+'</span>';
+}
+async function send(){
+ let c=document.getElementById('cur').value;
+ let body={amount:Number(document.getElementById('amt').value),currency:c,to_account:document.getElementById('to').value,bank_code:document.getElementById('bank').value,narration:document.getElementById('nar').value};
+ let r=await fetch(API+"/api/transfer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}); let d=await r.json();
+ document.getElementById('sendRes').innerHTML=d.success?'<span class="ok">✅ '+d.message+' Ref: '+d.transfer.reference+' New bal: '+d.new_balance+'</span>':'<span class="err">❌ '+d.message+'</span>';
+ loadBal(); loadTx();
+}
+async function loadTx(){
+ let r=await fetch(API+"/api/transfers"); let d=await r.json();
+ document.getElementById('txs').innerHTML=d.transfers.length?d.transfers.reverse().map(t=>'<div class="tx">✅ '+sym[t.currency]+t.amount+' → '+t.to_account+'<br>'+t.reference+' • '+t.status+'</div>').join(''):'No transfers yet';
+}
+loadBal(); loadTx();
+</script></body></html>
